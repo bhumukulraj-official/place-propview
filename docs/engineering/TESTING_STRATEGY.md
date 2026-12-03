@@ -1,33 +1,36 @@
 # Testing and acceptance — PropView 360
 
-Proposed plan; **no tests have been executed and no acceptance passed**.
+Status: **cases defined; execution not yet recorded**. Use synthetic listings/embeds/inquiries and an approved EMI fixture. Every case needs fixture, environment, result, timestamp, reviewer and sanitized evidence.
 
-## Feature traceability
-| Test / requirement | Scenario | Expected evidence |
-|---|---|---|
-| AT-01 / F1 | Publish up to 30 property listings | Approved fixture exercises the workflow; operator verifies persisted result or exported artifact, correct permission and a clear error for invalid input. |
-| AT-02 / F2 | Embed client-supplied 360 tour links | Approved fixture exercises the workflow; operator verifies persisted result or exported artifact, correct permission and a clear error for invalid input. |
-| AT-03 / F3 | Provide illustrative EMI calculator with disclosed assumptions | Approved fixture exercises the workflow; operator verifies persisted result or exported artifact, correct permission and a clear error for invalid input. |
-| AT-04 / F4 | Capture inquiries into a simple lead board | Approved fixture exercises the workflow; operator verifies persisted result or exported artifact, correct permission and a clear error for invalid input. |
+## Feature acceptance cases
 
-## Domain-specific review
-- Verify the exact sequence `draft → published → inquiry_received → followed_up → closed` on approved fixtures, including a rejected/failed branch; record actual transition guards in implementation tests.
-- Validate the entity relationships in ARCHITECTURE.md: deleting or editing one listing cannot corrupt related lead records; archived records follow the agreed retention policy.
-- Review each product-specific constraint below with a named business owner, not only a developer:
-- Client must verify listing rights and advertised claims.
-- Maps/tour hosting billed separately.
-- EMI is illustrative not a loan offer.
+| ID | Feature | Pass case | Fail case |
+|---|---|---|---|
+| PV-F1-P / PV-F1-F | Listings/360 embeds | **Pass:** the operator publishes a valid listing with rights confirmation and an allowlisted HTTPS 360 embed; the 30-listing limit holds. | **Fail:** invalid/unapproved embed, arbitrary HTML or the 31st active listing leaves the listing unpublished; public/worker cannot edit/publish or read drafts; cross-workspace access is denied. |
+| PV-F2-P / PV-F2-F | Illustrative EMI | **Pass:** the approved price/down-payment/rate/tenure/formula/rounding produces the expected EMI with assumptions and disclaimer. | **Fail:** invalid inputs/formula shows no EMI rather than a fabricated value; no bank/eligibility call occurs; public/worker cannot change settings; cross-workspace config is denied. |
+| PV-F3-P / PV-F3-F | Public inquiries | **Pass:** a valid consented inquiry creates one lead linked to the listing with timestamp and approved fields. | **Fail:** missing consent, invalid/spam/rate-limited submission creates no lead; retry does not duplicate; inquirer cannot read other inquiries/board; anonymous admin is denied. |
+| PV-F4-P / PV-F4-F | Lead board/export | **Pass:** the operator assigns/moves a lead through approved statuses with history and exports approved fields. | **Fail:** invalid transition/assignee or export failure leaves prior state unchanged/retryable; public/inquirer cannot view/assign/export; cross-workspace access is denied; formula cells are escaped. |
 
-## Automated checks before release
-- Unit: validation boundaries, state guards, deterministic totals/rules and timezone-sensitive dates. Financial units must survive save/read/export without a 100x error.
-- Integration: DB constraints, provider sandbox request/response mapping, denied OAuth scope, timeout/rate limit and expired credentials. No mock-only “production ready” claim.
-- Retry/concurrency: resend one input/event twice, crash after persistence and retry, then prove no duplicate irreversible action. Test concurrent requests to a scarce slot/stock/ticket when applicable.
-- Access control: anonymous user denied on private routes; user A cannot read/update user B objects; operator access cannot disclose secrets. Worker-only configuration permissions tested instead of irrelevant signup tests.
-- Abuse: oversize/malformed upload, injected HTML/script, prompt injection for AI paths, invalid webhook signature and unsafe URLs where those surfaces exist.
-- End-to-end: approved fixture through F1–F4 to final visible artifact/history; UI loading/empty/error/retry states and keyboard/mobile checks where UI exists.
+## Embed, EMI and lead checks
 
-## Operational acceptance
-Deploy staging, run smoke test, restore backup into isolated storage/database and verify one representative record/artifact. Validate error notifications without posting private data. Record tested provider sandbox versus production clearly, with consent for any production test transaction.
+- Verify every transition in `PILOT_SPEC.md` §"State and action rules", including unpublish, re-publish after EMI changes and lead reopen.
+- Test embed host/path allowlist, HTTPS, iframe restrictions, rights requirement and the 30-listing boundary.
+- Hand-calculate EMI for at least one fixture and verify ranges, precision, rounding and disclaimer.
+- Replay inquiry submissions and exports; confirm no duplicate lead/export and correct listing/EMI version snapshot.
+
+## Security and operational checks
+
+- Public sees only published listings/EMI and the inquiry form; operator-only lead/export functions are enforced server-side.
+- Inquiry contact data is absent from logs/public pages; consent, retention and formula escaping are verified.
+- Staging smoke, backup restore and one representative listing/embed/EMI/inquiry/lead/export verification are recorded before M3.
 
 ## Release gate / evidence register
-No unresolved critical/high security or data-loss defects; business owner approves F1–F4 and exclusions. Record test ID, fixture, environment, result, timestamp, sanitized screenshot/log and reviewer in the actual handover. All current results are **NOT RUN**. Numeric load/accuracy targets require agreed representative samples; no benchmark is invented here.
+
+No unresolved critical/high security, cross-workspace access, embed-injection, EMI-integrity or data-loss defect is accepted. The builder/broker approves F1–F4, rights/embed/EMI/inquiry/export rules and exclusions. All current results are **NOT RUN**.
+
+| Evidence item | Required record |
+|---|---|
+| Test execution | Test ID, fixture ID, environment, result, timestamp and reviewer |
+| Listing/EMI evidence | Rights/embed validation, formula/version and expected vs actual EMI |
+| Inquiry/lead evidence | Consent/idempotency, status/assignment history and export/retry |
+| Handover | Accepted limitations, retention owner and client signatory |

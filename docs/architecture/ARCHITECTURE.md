@@ -1,40 +1,50 @@
 # Architecture — PropView 360
 
-Status: approved minimal design. No source code, migrations or runtime behavior is claimed to exist.
+Status: proposed minimal design for the ₹33,000 bounded pilot. No source code, migrations or runtime behavior is claimed to exist. Decision records are in `adr/`.
 
 ## Deployment shape and modules
-**Next.js full-stack application with server-side domain modules.** Prefer one deployable business backend to keep the ₹33,000 envelope realistic. The list originally suggests: `Next.js 14 (SSR), Node.js, Cloudinary, Mapbox`. Select maintained supported versions during implementation; do not freeze Next.js 14 or particular AI model names merely because the idea list mentions them.
 
-Modules: identity/configuration → listing, lead, inquiry → provider adapters → audit/error handling. UI requests pass through server-side validation and domain permissions before database writes or provider calls. For a worker-only tool, configuration uses an operator-only file/environment, not unnecessary registration screens.
+**One Next.js full-stack application with server-side domain modules.** Modules: operator identity → listing/rights/embed allowlist → versioned EMI settings/calculation → public listing/inquiry form → lead board/assignment → CSV export → audit. Every mutation passes server-side validation and workspace authorization. No Mapbox, managed tour/maps, loan eligibility or CRM module exists.
 
-Data flow: authorized input → validation/limits → persist minimal record → apply domain logic → human review where required → authorized external action/export → persisted outcome. Slow external operations use a bounded job table/worker where necessary. Start with cron or Postgres-backed job records; add Redis/BullMQ only if workflow concurrency/retry demands justify the extra service (the workflow-builder idea may warrant it after measurement).
+Data flow: listing + rights + allowlisted embed → publish → public listing/EMI → consented inquiry → lead board → export. EMI is computed synchronously and versioned. Public inquiries are rate-limited/idempotent. No external provider call is required for the embed-only pilot.
 
-## Conceptual data model
-- `Listing(slug,pricePaise,location,published)`
-- `Inquiry(listingId,contact,status)`
-- `Tour(listingId,url)`
-- Add stable IDs, created/updated timestamps and owner/business scope to persisted entities; keep personal fields only when required.
-- Job/Event when asynchronous: id, sourceEventId (unique per provider), entityId, state, attempts, nextAttemptAt and sanitized lastError. Replaying the same event must not duplicate an external effect.
-- AuditEntry: actor, action, resource, timestamp, outcome; redact tokens and sensitive bodies.
+## Conceptual data model and access
 
-Storage proposal: **PostgreSQL for business records and job/event state**. Objects are private by default and referenced by key; downloads require authorized expiring links. DB foreign keys and indexes are to be implemented after entity/volume approval, not presumed present. Enforce relationship ownership and unique provider IDs. Store financial values as integer paise with currency; choose exact decimal arithmetic for rates/quantities, and define rounding before invoice/royalty/calorie-independent calculations.
+- `Listing(id,businessId,title,fields,priceMinor,currency,status,rightsConfirmed,embedUrl,emiVersion)` — Operator read/write/publish; Public read published; Worker read.
+- `EmbedAllowlist(id,businessId,host,pathPattern,status)` — Operator read/write; Worker read/validate.
+- `EMISetting(id,businessId,version,downPaymentRule,annualRate,tenureMonths,formula,rounding,disclaimer,approvedBy)` — Operator read/write/approve; Worker read; Public read published assumptions.
+- `Inquiry(id,businessId,listingId,listingSnapshot,contact,message,consent,status,idempotencyKey,createdAt)` — Operator read/manage; Public create own submission; Worker create/validate. Unique idempotency key.
+- `LeadEvent(id,inquiryId,actor,action,fromState,toState,assignee,reason,createdAt)` — Operator read; service append.
+- `ExportBatch(id,businessId,filterVersion,exportNumber,status,fileKey,createdBy,createdAt)` — Operator read/create; Worker render. Unique export ID/number.
+- `AuditEntry(actor,action,resource,timestamp,outcome)` — Operator read; service append. Redact inquiry contact data.
+
+All entities carry stable IDs, business scope and created/updated timestamps. Money is integer minor units with currency. The 30-active-listing limit is enforced. Inquiries retain listing/EMI version snapshots. Exact constraints/retention are implemented after PV-01 to PV-06 close.
 
 ## State flow and invariants
-`draft → published → inquiry_received → followed_up → closed`
 
-Reject actions that do not apply to the current state; use a version/transaction guard on competing mutations. A failed provider action preserves retryable state and visible failure evidence. Finished/approved financial or contractual outputs are versioned rather than silently overwritten. No public publication or irreversible write is triggered merely by displaying a preview.
+Listing: `draft → published → unpublished`; inquiry: `new → contacted → qualified_or_closed`
+
+- Valid listing + rights + embed: `draft → published`; unpublish removes public access but preserves inquiries/history.
+- EMI settings/version changes require re-publish before public display; old inquiries retain the listing/EMI version shown at submission.
+- Inquiry submission creates `new`; operator assignment/status moves `new → contacted → qualified_or_closed` under PV-04 with actor/timestamp.
+- Reassignment preserves history and does not duplicate the lead; closed leads reopen only with reason under PV-04.
+- Export includes only the approved filter and is idempotent by export ID; failed export leaves leads unchanged.
+
+Reject invalid transitions and stale versions. A failed publish/inquiry/export leaves the prior state unchanged and visible for retry.
 
 ## Security and privacy model
-- Default single-business scope. Every resource query checks ownership/membership; role checking alone is insufficient. Explicitly public pages expose only publishable fields.
-- Operator authentication: use one maintained auth mechanism with secure sessions/CSRF protection as applicable. If worker-only, restrict OS/service account and configuration access instead. No phone OTP requirement without a real user need.
-- Store secrets on the server/environment; encrypt long-lived provider tokens and rotate on handover. HTTPS; never ship a service key to browser JavaScript.
-- Validate file type/size and identifiers; sanitize rendered rich text; parameterize DB access; rate-limit public entry points; avoid private-network URL fetching and revalidate redirects/DNS for any URL ingestion.
-- Validate provider webhook signature over the required raw payload; reject stale/replayed events when supported; persist before acknowledging when reliable processing requires it.
-- Use test data before production. Agree retention/deletion, access logs, backup retention and third-party processing consent with the client. Do not put original client screenshots/data in public portfolios.
+
+- Single-workspace scope. Every listing, EMI setting, inquiry and export query checks workspace ownership; public routes expose only published fields and the inquiry form.
+- Use one maintained operator auth mechanism with secure sessions. Worker may validate embeds/compute EMI/projections but cannot publish, approve rights or assign leads.
+- Validate HTTPS embed host/path and rights, use a restrictive iframe policy and never render arbitrary operator HTML. Validate EMI ranges/formula and inquiry consent/fields; parameterize database access.
+- Rate-limit public inquiries and use idempotency keys. Record audit for listing, rights, EMI, inquiry, lead and denied attempts. Keep inquiry contact data out of logs/public pages.
+- Use synthetic listings/inquiries until production approval. Agree retention/backup and offboarding before live leads.
 
 ## Product-specific safety / design decisions
-- Client must verify listing rights and advertised claims.
-- Maps/tour hosting billed separately.
-- EMI is illustrative not a loan offer.
 
-These are proposed guardrails, not signed ADRs. Full OpenAPI, database DDL, exhaustive state diagrams and vendor-specific code contracts are intentionally deferred until approved scope/provider access.
+- 360 tours are client-supplied, rights-confirmed, allowlisted HTTPS embeds; no arbitrary HTML or managed map/tour service.
+- EMI is illustrative, formula/versioned and carries assumptions and a not-a-loan-offer disclaimer.
+- Public inquiries require consent and spam/rate controls; lead data is operator-only.
+- No property transaction, loan approval or financial-advice claim is made.
+
+These decisions are recorded with Status, Context, Decision and Consequences in `adr/`.
