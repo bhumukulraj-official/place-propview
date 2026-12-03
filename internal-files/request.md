@@ -23,8 +23,8 @@ Builder's mini 99acres: listings + VR tour + EMI calculator + lead CRM.
 - **F4:** Capture inquiries into a simple lead board.
 
 ## Budget the request would carry
-- Proposed: ₹25,000
-- Same amount in paise for `POST /requests`: 2500000
+- Proposed: ₹33,000
+- Same amount in paise for `POST /requests`: 3300000
 - Currency: INR
 - Flexible: no, until a client negotiates
 - Deadline: not set

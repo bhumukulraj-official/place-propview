@@ -1,6 +1,6 @@
 # Product requirements — PropView 360
 
-Status: approved for build. Budget envelope: ₹25,000.
+Status: approved for build. Budget envelope: ₹33,000.
 
 ## Business problem
 Individual builders can't afford 99acres premium. The original business claims are supplied assumptions, not independently validated market statistics.
