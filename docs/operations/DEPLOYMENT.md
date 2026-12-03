@@ -1,4 +1,4 @@
-# Deployment, integrations and operations — PropView-360
+# Deployment, integrations and operations — PropView 360
 
 Status: **proposed runbook, not a record of an existing deployment**. No source repository, host, database, lead-export storage or production URL exists yet. Runtime: one Next.js full-stack application with server-side listing/EMI/inquiry modules and PostgreSQL. Exact commands and variable names below are proposed and must be pinned to the implementation at M1.
 

@@ -1,6 +1,6 @@
 # Cost — PropView 360
 
-Approved budget for build. No quote has been issued to a client, and no payment has been recorded.
+Provisional budget for build. No quote has been issued to a client, and no payment has been recorded.
 
 - Pilot label: bounded pilot MVP
 - Total: ₹33,000
